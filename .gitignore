@@ -1,0 +1,11 @@
+# 依赖与构建产物
+node_modules/
+dist/
+release/
+release-*/
+*.log
+
+# 本机与部署私有文件
+.g3-deploy-known-hosts
+.g3-deploy-tools/
+*.zip

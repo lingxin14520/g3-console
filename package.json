@@ -1,0 +1,49 @@
+{
+  "name": "g3-console",
+  "version": "0.0.1",
+  "description": "中文 DJI Goggles 3 控制台",
+  "author": "G3 控制台",
+  "main": "desktop/main.cjs",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --config vite.site.config.ts",
+    "build": "vite build --config vite.site.config.ts && node scripts/bundle-site.mjs",
+    "preview": "vite preview --config vite.site.config.ts",
+    "typecheck": "tsc --noEmit",
+    "build:desktop": "npm run build && electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "local.g3.console",
+    "productName": "G3 控制台",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/*.cjs",
+      "dist/site/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "artifactName": "G3-Console-Windows-${arch}.${ext}",
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "npmRebuild": false
+  },
+  "devDependencies": {
+    "@types/w3c-web-usb": "^1.0.14",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "fflate": "0.8.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "@yume-chan/adb": "^2.6.4",
+    "@yume-chan/adb-credential-web": "^2.1.0",
+    "@yume-chan/adb-daemon-webusb": "^2.3.2",
+    "@yume-chan/stream-extra": "^2.6.1"
+  }
+}
