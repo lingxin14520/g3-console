@@ -13,6 +13,8 @@ interface DesktopTelemetry {
   stopPose(): Promise<void>;
   onPose(callback: (message: PoseMessage) => void): void;
   setStickActive(active: boolean): void;
+  sendStickEvent?: (text: string) => void;
+  sendPoseSample?: (angles: PoseAngles) => void;
 }
 
 declare global {
@@ -123,6 +125,7 @@ export function mountTelemetry(getAdb: () => Adb | undefined) {
       return;
     }
     const shown = transformPose ? transformPose(values) : values;
+    desktop?.sendPoseSample?.(shown);
     angles.forEach((angle, index) => {
       const value = shown[index];
       angle.textContent = `${Math.abs(value) < 0.05 ? "0.0" : value.toFixed(1)}°`;
@@ -349,6 +352,7 @@ export function mountTelemetry(getAdb: () => Adb | undefined) {
         if (event) {
           stickValue.textContent = `${event} · ${new Date().toLocaleTimeString("zh-CN")}`;
           stickStatus.textContent = `${name}：已收到按键或方向事件。`;
+          desktop?.sendStickEvent?.(event);
         } else if (record.type === 1 || record.type === 3) {
           stickStatus.textContent = `${name}：已收到输入代码 0x${record.code.toString(16)}，尚未映射。`;
         } else if (records === 1) {

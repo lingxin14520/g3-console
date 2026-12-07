@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F2F2F7"
+    android:padding="18dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="G3 手机控制台"
+            android:textColor="#1C1C1E"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="双头 Type-C 直连 DJI Goggles 3，支持穿越摇杆 3 VR 隔空操控与 Via 浏览。"
+            android:textColor="#636366"
+            android:textSize="13.5sp" />
+
+        <!-- 1. G3 USB Connection -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_ios_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="1. Type-C 直连 DJI Goggles 3"
+                android:textColor="#1C1C1E"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnEnableAdb"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:backgroundTint="#E8F2FF"
+                    android:text="一键开启 ADB"
+                    android:textColor="#007AFF" />
+
+                <Button
+                    android:id="@+id/btnConnectG3"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#007AFF"
+                    android:text="连接 G3"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnStartNatartos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#F2F2F7"
+                android:text="启动 Natartos（投屏必需）"
+                android:textColor="#1C1C1E" />
+        </LinearLayout>
+
+        <!-- 2. Phone Cast + Via Browser -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_ios_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="2. 手机投屏到眼镜 &amp; Via 浏览器"
+                android:textColor="#1C1C1E"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnCastUsb"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:backgroundTint="#007AFF"
+                    android:text="USB 直投手机屏幕"
+                    android:textColor="#FFFFFF" />
+
+                <Button
+                    android:id="@+id/btnStopCast"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#F2F2F7"
+                    android:text="停止投屏"
+                    android:textColor="#FF3B30" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnOpenRealVia"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:backgroundTint="#E8F2FF"
+                    android:text="打开 Via 浏览器"
+                    android:textColor="#007AFF" />
+
+                <Button
+                    android:id="@+id/btnOpenBuiltinVia"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#F2F2F7"
+                    android:text="内置极简 Via"
+                    android:textColor="#1C1C1E" />
+            </LinearLayout>
+
+            <EditText
+                android:id="@+id/etLanUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="电脑端局域网地址，例如 http://192.168.1.10:8775"
+                android:inputType="textUri"
+                android:textColor="#1C1C1E"
+                android:textColorHint="#8E8E93" />
+
+            <Button
+                android:id="@+id/btnCastLan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:backgroundTint="#F2F2F7"
+                android:text="局域网推流到电脑 → 眼镜"
+                android:textColor="#1C1C1E" />
+        </LinearLayout>
+
+        <!-- 3. RC Motion 3 & Goggles Control Phone -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_ios_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="3. 穿越摇杆 3 / 五向摇杆操控手机"
+                android:textColor="#1C1C1E"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnEnableAccessibility"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:backgroundTint="#E8F2FF"
+                    android:text="开启无障碍权限"
+                    android:textColor="#007AFF" />
+
+                <Button
+                    android:id="@+id/btnToggleStick"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#007AFF"
+                    android:text="开启眼镜操控"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnSwitchMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#F2F2F7"
+                android:text="当前操控模式：虚拟光标 + 点击（点此切换为刷网页滚动模式）"
+                android:textColor="#1C1C1E" />
+        </LinearLayout>
+
+        <!-- Logs -->
+        <TextView
+            android:id="@+id/tvLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_ios_card"
+            android:fontFamily="monospace"
+            android:minHeight="130dp"
+            android:padding="14dp"
+            android:text="操作日志："
+            android:textColor="#3A3A3C"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

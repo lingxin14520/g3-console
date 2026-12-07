@@ -6,6 +6,8 @@ import { applyBackground, modules, readAppStatus, restartAppInterface, restoreBa
 import { captureGoggles } from "./device-preview";
 import { previewInto, toScreenJpeg } from "./image";
 import { mountTelemetry } from "./telemetry";
+import { mountBridgeFeatures } from "./bridge-features";
+import { mountIosNavigation, setConnectionPill, showToast } from "./ui-motion";
 import { enableAdbOverDuml } from "./device-adb-enable";
 import { startNatartosSession } from "./natartos-session";
 
@@ -38,6 +40,8 @@ let captured = false;
 let backgroundReady = false;
 let backgroundRevision = 0;
 const telemetry = mountTelemetry(() => adb);
+const bridgeFeatures = mountBridgeFeatures(() => adb, appendLog);
+mountIosNavigation();
 
 function button(id: string) {
   return document.querySelector<HTMLButtonElement>(`#${id}`)!;
@@ -100,6 +104,7 @@ function setStatus(text: string, error = false) {
 
 function updateButtons() {
   telemetry.sync();
+  bridgeFeatures.sync();
   const managing = !adb || busy || Boolean(stream?.active) || Boolean(mirror);
   connect.disabled = !canConnect || busy || Boolean(adb);
   enableAdbButton.disabled = !canConnect || busy || Boolean(adb) || Boolean(stream?.active) || Boolean(mirror);
@@ -139,6 +144,8 @@ async function deviceAction(action: (connection: Adb) => Promise<void>) {
 function clearDevice() {
   adb = undefined;
   telemetry.disconnected();
+  bridgeFeatures.disconnected();
+  setConnectionPill("idle", "未连接");
   appState = undefined;
   mirror?.abort();
   mirror = undefined;
@@ -160,7 +167,9 @@ async function adopt(connection: Adb) {
     setStatus("G3 已断开，请重新连接。", true);
     updateButtons();
   }, () => {});
-  setStatus("G3 已连接。点击「开始投屏」选择画面。");
+  setStatus("G3 已连接。点击「开始投屏」或「开启穿越摇杆 3 VR 手柄」。");
+  setConnectionPill("connected", "G3 已连接");
+  showToast("DJI Goggles 3 已通过 USB 连接", "success");
   show("device", "DJI Goggles 3");
   monitorStatus.textContent = "已连接，可以抓取画面。";
   appendLog("G3 已通过 USB 连接。");

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_desc">接收 DJI Goggles 3 五向摇杆指令，在手机屏幕上移动虚拟光标、点击、上下滑动及返回，实现戴着眼镜操作手机与 Via 浏览器。</string>
+</resources>

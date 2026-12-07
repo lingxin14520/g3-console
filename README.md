@@ -1,42 +1,46 @@
-# G3 中文控制台
+# G3 中文控制台（iOS 极简白 · 穿越摇杆 3 VR 手柄 · Via 浏览器 · 手机投屏）
 
-用于连接已提供 USB ADB 接口的 DJI Goggles 3。包含应用管理、画面预览、电脑投屏、自定义背景和操作日志。
+面向 **DJI Goggles 3** 的中文 WebUSB / Electron 桌面控制台与独立 Android 原生 App。采用 iOS 极简白视觉体系与细腻动效（遵循 `emilkowalski/skills` 动效与交互标准），支持电脑投屏、手机投屏、内置 Via 极简浏览器、**穿越摇杆 3（RC Motion 3）200Hz AR 光标当 VR 体感手柄**、头追校准、一键开启 ADB 与启动 Natartos。
 
-在本项目目录运行：
+## 核心亮点
 
-    npm ci
-    npm run dev
+- **iOS 极简白界面与动效**：毛玻璃吸顶顶栏、分段滑动指示器、Sonner 风格悬浮轻提示、按键微压反馈（`scale(0.97)`）、实时穿越摇杆 3 激光坐标画板，全面支持 `prefers-reduced-motion`。
+- **穿越摇杆 3（RC Motion 3）VR 体感手柄**：直接读取眼镜端 `/dev/input/event1`（`ext_touch` 1920×1080 200Hz 绝对坐标 + 扳机）以及 `wheel_keys` / `ext_key`，戴着眼镜空中指哪点哪操作 Windows 电脑或 Android 手机。
+- **内置 Via 极简浏览器**：桌面端内置极简白风格 Via 浏览器窗口，免选屏弹窗一键直投到 G3 眼镜，并支持摇杆翻页与后退；Android 手机端可一键拉起本机真 Via 浏览器或内置极简 Via。
+- **手机投屏到眼镜（三种方式）**：
+  1. **Android 原生 App（`android-app/`）**：双头 Type-C 直连 G3 眼镜（免 Root、内置 DUML 一键开 ADB + USB ADB 客户端 + Natartos 启动 + 后台录屏推流 + 无障碍虚拟光标操控手机）。
+  2. **局域网无线投屏中转**：电脑桌面端开启 HTTP 接收端，手机浏览器或 Android App 无线推流到电脑再转推眼镜。
+  3. **Android USB ADB 抓取**：电脑同时连接 Android 手机与 G3 眼镜，直接抓取手机画面并支持眼镜操控手机。
+- **一键开启 ADB & 启动 Natartos**：纯 TypeScript / Kotlin 实现 DUML 协议（自带 CRC 表、不依赖 WASM），以及 `busybox devmem` SELinux 放开与 Natartos 加载校验。
+- **USB 直连头追与 OpenTrack 接收**：支持零点校准、五向摇杆监听与桌面托盘后台保活。
 
-本机预览地址为 http://127.0.0.1:8770/ 。生产构建可运行 npm run build，输出至 dist/site。
+## 快速运行（电脑桌面端）
 
-网页访问设备需要支持 WebUSB 的浏览器和可信来源。本机开发地址可直接使用，远程部署请使用可信 HTTPS。
+```bash
+npm ci
+npm run build
+npx electron .
+```
 
-## 一键开启 ADB
+Windows 可直接双击根目录的 `启动G3控制台.bat`，或打包绿色便携版：
 
-眼镜开机后默认没有 ADB（处于 8 接口的 DUML 形态）。点「一键开启 ADB」，页面直接用 WebUSB 跑 toolya 的 DUML 流程：定位带 bulk `0x04`/`0x85` 的接口 → 28 包握手等 `</dji>` → 发 `cmd_set 0x07 / cmd_id 0x64`，未生效则扫 `0x60–0x6F`；眼镜重新枚举即视为成功，随后自动尝试连接。帧格式自检对照 toolya 的验证向量，自带 CRC 表，不依赖 WASM（`src/device-adb-enable.ts`、`src/duml-tables.ts`）。
+```bash
+npm run build:desktop
+```
 
-Windows 需先用 Zadig 给眼镜 DUML 接口（`VID 2CA3 / PID 0020`、`MI_04`、端点 `0x04/0x85`）安装 **WinUSB** 驱动。
+网页开发预览（`http://127.0.0.1:8770/`）：
 
-## 启动 Natartos
+```bash
+npm run dev
+```
 
-连接后点「启动 Natartos」等价于 `toolya natartos start`（`src/natartos-session.ts`）：校验 `/vendor/natartos/inject.sh` → 建 `/data/local/tmp` → SELinux 转 permissive（`busybox devmem` 写 `selinux_state` 的 enforce 字节）→ 清掉上次会话残留 → `setsid sh inject.sh … & sleep 2`（末尾的 sleep 让 adb shell 多活两秒，否则 setsid 还没脱壳就被 adb 一起收掉）→ 用 `mods loaded: N` 与 `/proc/<pid>/maps` 双重确认。成功后长按 BACK 打开 Natartos 菜单。
+> Windows 首次使用需用 Zadig 给眼镜 DUML 接口（`VID 2CA3 / PID 0020`、`MI_04`、端点 `0x04/0x85`）安装 **WinUSB** 驱动。
 
-MOD 只在本次开机有效，重启后重新点一次即可。
+## Android 原生 App（`android-app/`）
 
-## 通过 USB 读取 G3 头追
+- 用 Android Studio 打开 `android-app/` 即可编译安装；
+- 仓库已内置 GitHub Actions（`.github/workflows/build-android-apk.yml`），推送后可在 Actions 页面自动下载构建好的 `G3-Mobile-Console-debug-apk`。
 
-连接眼镜后，在「数据回传」点击「连接眼镜头追」。页面显示偏航、俯仰与横滚角度。控制台优先连接眼镜已运行的 Eyepiece v1 接收端。眼镜未运行接收端时，控制台使用现有 ADB 会话临时启动仅采集姿态的组件，需要设备允许执行会话临时目录中的文件。
+## 许可与致谢
 
-此方式不依赖 OpenTrack。点击「停止眼镜头追」或断开 USB 会结束会话。穿越摇杆 3 的姿态和眼镜五向摇杆的按键是不同数据来源。
-
-有实时读数后，戴好眼镜，保持平视并点击「设为正前方」。偏航、俯仰和横滚会同时归零，随后显示相对该姿态的角度。该零点仅用于本次监听，可随时重新设定。
-
-独立接收器的源码在 `native/`，基于 [Eyepiece 头追实现](https://github.com/zuim/natartos/tree/d16ea32e77805e0b204788a1df2a8d8750b151f2/mods/eyepiece/bridge)，按 AGPL-3.0-or-later 授权。使用 Windows Android NDK 执行 `pwsh -File native/build.ps1 -NdkRoot <NDK 路径>` 可重建二进制和校验文件。
-
-## 接收 OpenTrack 数据
-
-在另一个终端运行 `node tools/pose-ws-relay.mjs 4242 http://127.0.0.1:8770`。把 OpenTrack 的 UDP 输出指向 `127.0.0.1:4242`，然后在网页的「数据回传」中点击「监听 OpenTrack」。页面地址不同则将最后一个参数改为实际来源，包含协议和端口。
-
-桌面版自带 UDP 接收端。使用桌面监听时，可停止网页中继或改用另一个 UDP 端口。
-
-基于 toolya — https://toolya.dev。许可及署名见 LICENSE、NOTICE 和 THIRD-PARTY-NOTICES。
+基于 `toolya`（https://toolya.dev）、`Natartos` 与 `Eyepiece` 头追组件构建，采用 **AGPL-3.0** 开源协议。详见 `LICENSE`、`NOTICE` 与 `THIRD-PARTY-NOTICES`。

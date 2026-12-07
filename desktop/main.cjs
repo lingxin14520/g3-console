@@ -8,6 +8,9 @@ const { writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { openPoseReceiver } = require("./pose.cjs");
+const { PcInputController } = require("./pc-control.cjs");
+const { PhoneBridge } = require("./phone-relay.cjs");
+const { ViaBrowserController } = require("./via-browser.cjs");
 
 const appUrl = "g3-console://local/";
 const smoke = process.argv.includes("--smoke-check");
@@ -17,6 +20,9 @@ let receiver;
 let binding;
 let readingStick = false;
 let quitting = false;
+let pcControl;
+let phoneBridge;
+let viaBrowser;
 
 protocol.registerSchemesAsPrivileged([{
   scheme: "g3-console",
@@ -110,6 +116,76 @@ function setupTelemetry() {
   ipcMain.on("stick:active", (event, active) => {
     if (trustedFrame(event.senderFrame) && typeof active === "boolean") readingStick = active;
   });
+
+  // Goggles 3 -> PC / Phone / Via remote control
+  pcControl = new PcInputController();
+  phoneBridge = new PhoneBridge(
+    (buffer, mime) => {
+      if (window && !window.isDestroyed()) {
+        window.webContents.send("phone:frame", { data: new Uint8Array(buffer), mime });
+      }
+    },
+    info => {
+      if (window && !window.isDestroyed()) window.webContents.send("phone:status", info);
+    },
+  );
+  viaBrowser = new ViaBrowserController(
+    jpeg => {
+      if (window && !window.isDestroyed()) window.webContents.send("via:frame", new Uint8Array(jpeg));
+    },
+    state => {
+      if (window && !window.isDestroyed()) window.webContents.send("via:state", state);
+    },
+  );
+
+  ipcMain.on("control:stick", (event, text) => {
+    if (!trustedFrame(event.senderFrame)) return;
+    pcControl.handleStickEvent(text);
+    phoneBridge.controlAndroidPhone(text);
+    if (viaBrowser.streaming) viaBrowser.handleStickEvent(text);
+  });
+  ipcMain.on("control:pose", (event, angles) => {
+    if (!trustedFrame(event.senderFrame)) return;
+    pcControl.handlePoseSample(angles);
+  });
+  ipcMain.on("control:motion3-ptr", (event, pos) => {
+    if (!trustedFrame(event.senderFrame) || !pos) return;
+    pcControl.handleMotion3Pointer(pos.nx, pos.ny);
+  });
+  ipcMain.on("control:motion3-act", (event, action) => {
+    if (!trustedFrame(event.senderFrame)) return;
+    pcControl.handleMotion3Action(action);
+  });
+  ipcMain.handle("control:start", (event, opts) =>
+    trustedFrame(event.senderFrame) ? pcControl.start(opts) : { error: "未授权调用" });
+  ipcMain.handle("control:config", (event, opts) =>
+    trustedFrame(event.senderFrame) ? pcControl.updateConfig(opts) : { error: "未授权调用" });
+  ipcMain.handle("control:stop", event =>
+    trustedFrame(event.senderFrame) ? pcControl.stop() : { error: "未授权调用" });
+
+  // Phone-to-Goggles bridge (LAN + Android USB)
+  ipcMain.handle("phone:lan-start", (event, port) =>
+    trustedFrame(event.senderFrame) ? phoneBridge.startLan(Number(port) || 8775) : { error: "未授权调用" });
+  ipcMain.handle("phone:lan-stop", event =>
+    trustedFrame(event.senderFrame) ? phoneBridge.stopLan() : { error: "未授权调用" });
+  ipcMain.handle("phone:usb-list", event =>
+    trustedFrame(event.senderFrame) ? phoneBridge.listAndroidPhones() : { error: "未授权调用", devices: [] });
+  ipcMain.handle("phone:usb-start", (event, serial) =>
+    trustedFrame(event.senderFrame) ? phoneBridge.startAndroidUsb(serial) : { error: "未授权调用" });
+  ipcMain.handle("phone:usb-stop", event =>
+    trustedFrame(event.senderFrame) ? phoneBridge.stopAndroidUsb() : { error: "未授权调用" });
+
+  // Via-style minimalist browser
+  ipcMain.handle("via:open", (event, url) =>
+    trustedFrame(event.senderFrame) ? viaBrowser.open(url) : { error: "未授权调用" });
+  ipcMain.handle("via:navigate", (event, url) =>
+    trustedFrame(event.senderFrame) ? viaBrowser.navigate(url) : { error: "未授权调用" });
+  ipcMain.handle("via:action", (event, name) =>
+    trustedFrame(event.senderFrame) ? viaBrowser.action(name) : { error: "未授权调用" });
+  ipcMain.handle("via:stream-start", (event, fps, quality) =>
+    trustedFrame(event.senderFrame) ? viaBrowser.startStream(fps, quality) : { error: "未授权调用" });
+  ipcMain.handle("via:stream-stop", event =>
+    trustedFrame(event.senderFrame) ? viaBrowser.stopStream() : { error: "未授权调用" });
 }
 
 function showWindow() {
@@ -143,7 +219,7 @@ function createWindow() {
   window = new BrowserWindow({
     title: "G3 控制台",
     width: 1120, height: 820, minWidth: 430, minHeight: 560,
-    backgroundColor: "#101419", show: false,
+    backgroundColor: "#f2f2f7", show: false,
     webPreferences: {
       contextIsolation: true, nodeIntegration: false, sandbox: true,
       backgroundThrottling: false, spellcheck: false, preload: path.join(__dirname, "preload.cjs"),
@@ -203,6 +279,9 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
     receiver?.close();
     if (binding) void binding.then(active => active.close(), () => {});
+    pcControl?.dispose();
+    phoneBridge?.dispose();
+    viaBrowser?.dispose();
     tray?.destroy();
   });
   app.on("window-all-closed", () => app.quit());
