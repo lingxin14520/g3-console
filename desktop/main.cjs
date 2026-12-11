@@ -1,6 +1,6 @@
 const {
   app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu,
-  nativeImage, net, protocol, session, Tray,
+  nativeImage, net, protocol, session, shell, Tray,
 } = require("electron");
 const { createSocket } = require("node:dgram");
 const { once } = require("node:events");
@@ -225,7 +225,10 @@ function createWindow() {
       backgroundThrottling: false, spellcheck: false, preload: path.join(__dirname, "preload.cjs"),
     },
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.setWindowOpenHandler(({url}) => {
+    if (url === "https://github.com/lingxin14520/g3-console/releases/tag/v0.1.0") void shell.openExternal(url);
+    return {action:"deny"};
+  });
   window.webContents.on("will-frame-navigate", event => {
     if (!event.isMainFrame || !isAppPage(event.url)) event.preventDefault();
   });

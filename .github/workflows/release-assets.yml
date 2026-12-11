@@ -1,0 +1,43 @@
+name: Attach verified artifacts
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful CI run for the exact commit at main
+        required: true
+      tag:
+        description: Existing release tag
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate CI, release tag and commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$TAG" =~ ^(g3-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '.head_sha==$sha and .conclusion=="success" and .path==".github/workflows/verify.yml"'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft | grep -x true
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          name: windows
+          path: artifacts
+      - name: Attach release files
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd artifacts
+          sha256sum *.zip > SHA256SUMS-desktop.txt
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" *.zip SHA256SUMS-desktop.txt --clobber

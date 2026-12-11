@@ -44,7 +44,6 @@ class ScreenCastService : Service() {
         private const val CHANNEL_ID = "g3_cast_channel"
         private const val NOTIF_ID = 1001
         private const val FB_RECEIVER_VENDOR = "/vendor/natartos/apps/stream/fb_receiver"
-        private const val FB_RECEIVER_TMP = "/data/local/tmp/fb_receiver"
         private const val FB_PIPE = "/data/local/tmp/fb_pipe"
         private const val FB_STOP = "/data/local/tmp/fb_stop"
     }
@@ -71,24 +70,25 @@ class ScreenCastService : Service() {
             return START_NOT_STICKY
         }
 
+        if (running.get()) return START_NOT_STICKY
         ensureNotificationChannel()
         startForeground(NOTIF_ID, buildNotification("正在投屏到 DJI Goggles 3…"))
 
-        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
+        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, android.app.Activity.RESULT_CANCELED) ?: android.app.Activity.RESULT_CANCELED
         @Suppress("DEPRECATION")
         val data: Intent? = intent?.getParcelableExtra(EXTRA_DATA)
         targetMode = intent?.getStringExtra(EXTRA_TARGET) ?: "usb"
         lanFrameUrl = intent?.getStringExtra(EXTRA_LAN_URL) ?: ""
         val capHeight = intent?.getIntExtra(EXTRA_HEIGHT, 720) ?: 720
 
-        if (resultCode == -1 || data == null) {
+        if (!ScreenConsent.granted(resultCode, data != null) || data == null) {
             G3SessionHolder.log("投屏授权无效，已取消。")
             stopSelf()
             return START_NOT_STICKY
         }
 
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projection = mpm.getMediaProjection(resultCode, data)
+        projection = try { mpm.getMediaProjection(resultCode, data) } catch (_: SecurityException) { null }
         if (projection == null) {
             G3SessionHolder.log("无法创建 MediaProjection。")
             stopSelf()
@@ -99,6 +99,9 @@ class ScreenCastService : Service() {
         G3SessionHolder.castRunning = true
         workerThread = HandlerThread("G3CastWorker").apply { start() }
         workerHandler = Handler(workerThread!!.looper)
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() { stopCast(); stopSelf() }
+        }, workerHandler)
 
         workerHandler?.post {
             try {
@@ -116,13 +119,9 @@ class ScreenCastService : Service() {
     private fun openGogglesReceiver() {
         val adb = G3SessionHolder.adb ?: throw IllegalStateException("G3 眼镜未连接。")
         val hasVendor = adb.shell("[ -x $FB_RECEIVER_VENDOR ] && echo OK || echo NO").contains("OK")
-        val hasTmp = !hasVendor && adb.shell("[ -x $FB_RECEIVER_TMP ] && echo OK || echo NO").contains("OK")
-        val receiver = when {
-            hasVendor -> FB_RECEIVER_VENDOR
-            hasTmp -> FB_RECEIVER_TMP
-            else -> throw IllegalStateException("眼镜上找不到 fb_receiver，请先启动 Natartos。")
-        }
-        adb.shell("rm -f $FB_STOP")
+        check(hasVendor) { "眼镜上找不到已安装的 fb_receiver，请先启动 Natartos。" }
+        val receiver = FB_RECEIVER_VENDOR
+        check(adb.shell("rm -f $FB_STOP && echo OK").trim() == "OK") { "接收端未就绪" }
         val isPipe = adb.shell("[ -p $FB_PIPE ] && echo PIPE || echo NONE").contains("PIPE")
         adbStream = adb.openStream(if (isPipe) "shell:cat > $FB_PIPE" else "shell:$receiver")
         G3SessionHolder.log("已连接眼镜投屏接收端，开始推送手机画面。")
@@ -195,7 +194,7 @@ class ScreenCastService : Service() {
     }
 
     private fun pushToLan(jpeg: ByteArray) {
-        val u = java.net.URI(lanFrameUrl)
+        val u = try { java.net.URI(lanFrameUrl) } catch (_: Exception) { throw IllegalArgumentException("无效配对链接") }
         val secret = u.rawFragment ?: ""
         require(u.scheme == "g3pair" && u.host != null && u.userInfo == null && u.port in 1024..65535 &&
             u.rawPath == "/" && u.rawQuery == null && secret.matches(Regex("[a-f0-9]{64}"))) { "请重新复制配对链接" }
@@ -221,6 +220,7 @@ class ScreenCastService : Service() {
     private fun stopCast() {
         if (!running.compareAndSet(true, false)) return
         G3SessionHolder.castRunning = false
+        lanFrameUrl = ""
         try { virtualDisplay?.release() } catch (_: Exception) {}
         try { imageReader?.close() } catch (_: Exception) {}
         try { projection?.stop() } catch (_: Exception) {}
