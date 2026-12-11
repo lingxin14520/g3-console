@@ -2,6 +2,11 @@ param([string]$ElectronDist = "node_modules/electron/dist")
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = (Resolve-Path "$PSScriptRoot/..").Path
+if (!(Test-Path -LiteralPath "$ElectronDist/electron.exe")) {
+  $installer = Join-Path (Split-Path -Parent $ElectronDist) "install.js"
+  & node $installer
+  if ($LASTEXITCODE -ne 0) {throw "Electron installation failed."}
+}
 $dist = (Resolve-Path $ElectronDist).Path
 if (!(Test-Path -LiteralPath "$dist/electron.exe")) { throw "Windows x64 Electron distribution required." }
 $tinker = Test-Path -LiteralPath "$root/host/web/build/index.html"
