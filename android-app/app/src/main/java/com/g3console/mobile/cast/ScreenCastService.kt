@@ -195,21 +195,27 @@ class ScreenCastService : Service() {
     }
 
     private fun pushToLan(jpeg: ByteArray) {
-        val base = lanFrameUrl.trimEnd('/')
-        val url = URL(if (base.endsWith("/frame")) base else "$base/frame")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = 1500
-            readTimeout = 1500
-            setRequestProperty("Content-Type", "image/jpeg")
-        }
+        val u = java.net.URI(lanFrameUrl)
+        val secret = u.rawFragment ?: ""
+        require(u.scheme == "g3pair" && u.host != null && u.userInfo == null && u.port in 1024..65535 &&
+            u.rawPath == "/" && u.rawQuery == null && secret.matches(Regex("[a-f0-9]{64}"))) { "请重新复制配对链接" }
+        val key = ByteArray(32) { i -> secret.substring(i*2,i*2+2).toInt(16).toByte() }
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(key,"AES"))
+        val plain = ByteBuffer.allocate(8+jpeg.size).putLong(System.currentTimeMillis()).put(jpeg).array()
+        val body = cipher.iv + cipher.doFinal(plain)
+        val conn = URL("http",u.host,u.port,"/frame").openConnection() as HttpURLConnection
         try {
-            conn.outputStream.use { it.write(jpeg) }
-            conn.responseCode
-        } finally {
-            conn.disconnect()
-        }
+            conn.instanceFollowRedirects = false
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 2000
+            conn.readTimeout = 3000
+            conn.setRequestProperty("Content-Type","application/vnd.g3.frame")
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.outputStream.use { it.write(body) }
+            check(conn.responseCode == 204) { "接收端拒绝帧，请检查配对链接和手机时间" }
+        } finally { conn.disconnect();key.fill(0) }
     }
 
     private fun stopCast() {

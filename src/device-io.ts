@@ -51,6 +51,15 @@ export async function run(adb: Adb, command: string): Promise<string> {
   return out;
 }
 
+// Legacy ADB does not return an exit status separately.
+export async function runChecked(adb: Adb, command: string): Promise<string> {
+  const marker = "G3_" + crypto.randomUUID().replaceAll("-","");
+  const raw = await run(adb, `( ${command} ); rc=$?; printf '\\n${marker}%d\\n' "$rc"`);
+  const output = raw.replace(/\r/g,"");
+  const match = new RegExp("\\n" + marker + "(\\d+)\\s*$").exec(output);
+  if (!match || match[1] !== "0") throw new Error("设备命令未成功完成" + (match ? " ("+match[1]+")" : ""));
+  return output.slice(0,match.index);
+}
 export interface UsageCounters {
   powerOns: number | null;
   motorStarts: number | null;

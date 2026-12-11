@@ -1,5 +1,11 @@
 # G3 中文控制台（iOS 极简白 · 穿越摇杆 3 VR 手柄 · Via 浏览器 · 手机投屏）
 
+## 0.1.0 安全更新
+
+Windows 版请解压整个便携 ZIP，再运行目录内的 EXE。局域网投屏需使用新版桌面端与 Android 1.1 客户端。在桌面开启接收，将完整配对链接私下复制到手机应用。链接包含临时密钥，停止接收后作废。旧版浏览器发送页和未配对 JPEG 已停用。USB 抓取仍可用。
+
+连接和启动只读取设备现有 SELinux 状态。受保护设备可查看状态，不能启动要求开发设备策略的模组。软件不会修改内核内存。应用管理器不包含在 Tinkerglass 正式安装包中。恢复发布前仍需通过实机安装、更新、卸载和启动验证。
+
 面向 **DJI Goggles 3** 的中文 WebUSB / Electron 桌面控制台与独立 Android 原生 App。采用 iOS 极简白视觉体系与细腻动效（遵循 `emilkowalski/skills` 动效与交互标准），支持电脑投屏、手机投屏、内置 Via 极简浏览器、**穿越摇杆 3（RC Motion 3）200Hz AR 光标当 VR 体感手柄**、头追校准、一键开启 ADB 与启动 Natartos。
 
 ## 核心亮点
@@ -11,7 +17,6 @@
   1. **Android 原生 App（`android-app/`）**：双头 Type-C 直连 G3 眼镜（免 Root、内置 DUML 一键开 ADB + USB ADB 客户端 + Natartos 启动 + 后台录屏推流 + 无障碍虚拟光标操控手机）。
   2. **局域网无线投屏中转**：电脑桌面端开启 HTTP 接收端，手机浏览器或 Android App 无线推流到电脑再转推眼镜。
   3. **Android USB ADB 抓取**：电脑同时连接 Android 手机与 G3 眼镜，直接抓取手机画面并支持眼镜操控手机。
-- **一键开启 ADB & 启动 Natartos**：纯 TypeScript / Kotlin 实现 DUML 协议（自带 CRC 表、不依赖 WASM），以及 `busybox devmem` SELinux 放开与 Natartos 加载校验。
 - **USB 直连头追与 OpenTrack 接收**：支持零点校准、五向摇杆监听与桌面托盘后台保活。
 
 ## 快速运行（电脑桌面端）

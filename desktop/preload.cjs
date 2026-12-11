@@ -1,9 +1,15 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+function subscribe(channel, callback) {
+  const listener = (_event, payload) => callback(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
 contextBridge.exposeInMainWorld("g3Telemetry", {
   startPose: port => ipcRenderer.invoke("pose:start", port),
   stopPose: () => ipcRenderer.invoke("pose:stop"),
-  onPose: callback => ipcRenderer.on("pose:update", (_event, message) => callback(message)),
+  onPose: callback => subscribe("pose:update", callback),
   setStickActive: active => ipcRenderer.send("stick:active", active),
   // Remote PC / Phone / Via control from Goggles 3 joystick, headtrack & RC Motion 3
   sendStickEvent: text => ipcRenderer.send("control:stick", text),
@@ -19,14 +25,14 @@ contextBridge.exposeInMainWorld("g3Telemetry", {
   listAndroidPhones: () => ipcRenderer.invoke("phone:usb-list"),
   startPhoneUsb: serial => ipcRenderer.invoke("phone:usb-start", serial),
   stopPhoneUsb: () => ipcRenderer.invoke("phone:usb-stop"),
-  onPhoneFrame: callback => ipcRenderer.on("phone:frame", (_event, payload) => callback(payload)),
-  onPhoneStatus: callback => ipcRenderer.on("phone:status", (_event, info) => callback(info)),
+  onPhoneFrame: callback => subscribe("phone:frame", callback),
+  onPhoneStatus: callback => subscribe("phone:status", callback),
   // Via-style minimalist browser
   openVia: url => ipcRenderer.invoke("via:open", url),
   navigateVia: url => ipcRenderer.invoke("via:navigate", url),
   actionVia: name => ipcRenderer.invoke("via:action", name),
   startViaStream: (fps, quality) => ipcRenderer.invoke("via:stream-start", fps, quality),
   stopViaStream: () => ipcRenderer.invoke("via:stream-stop"),
-  onViaFrame: callback => ipcRenderer.on("via:frame", (_event, jpeg) => callback(jpeg)),
-  onViaState: callback => ipcRenderer.on("via:state", (_event, state) => callback(state)),
+  onViaFrame: callback => subscribe("via:frame", callback),
+  onViaState: callback => subscribe("via:state", callback),
 });

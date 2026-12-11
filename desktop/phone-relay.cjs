@@ -1,109 +1,10 @@
 // Dual-mode phone-to-Goggles 3 bridge for Electron desktop:
-// 1. LAN HTTP Receiver: phones (Android app / iOS / browser) POST raw JPEG frames to http://<PC-IP>:<port>/frame
+// 1. LAN receiver for authenticated and encrypted Android screen frames.
 // 2. Android USB ADB Capture: captures a USB-connected Android phone via local `adb` and forwards PNG/JPEG frames,
 //    plus supports remote controlling that Android phone from Goggles 3 joystick (`adb shell input`).
 
-const http = require("node:http");
-const os = require("node:os");
+const { receiver } = require("./lan-receiver.cjs");
 const { execFile, spawn } = require("node:child_process");
-
-function getLanUrls(port) {
-  const urls = [];
-  const ifaces = os.networkInterfaces();
-  for (const list of Object.values(ifaces)) {
-    if (!list) continue;
-    for (const info of list) {
-      if (info.family === "IPv4" && !info.internal) {
-        urls.push(`http://${info.address}:${port}/`);
-      }
-    }
-  }
-  return urls.length ? urls : [`http://127.0.0.1:${port}/`];
-}
-
-const SENDER_HTML = `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-  <title>G3 手机局域网投屏端</title>
-  <style>
-    body{margin:0;padding:18px;font-family:system-ui,-apple-system,sans-serif;background:#101419;color:#e8edf2}
-    .card{background:#182029;border:1px solid #2b3847;border-radius:12px;padding:16px;margin-bottom:14px}
-    h1{font-size:18px;margin:0 0 8px}
-    p{font-size:13px;color:#9fb0c3;line-height:1.5;margin:6px 0}
-    button,select{padding:10px 14px;border-radius:8px;border:1px solid #354659;background:#223040;color:#fff;font-size:14px;margin:4px 6px 4px 0}
-    button.primary{background:#2d7ef7;border-color:#2d7ef7}
-    video,canvas{width:100%;border-radius:8px;background:#000;margin-top:10px}
-    #stat{font-size:13px;color:#7ee787}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>手机 → G3 眼镜局域网投屏</h1>
-    <p>本页由电脑端 G3 控制台提供。支持通过浏览器共享画面/相机，或配合「G3 手机控制台」Android App 直接后台录屏推流到本地址的 <code>/frame</code> 接口。</p>
-    <div>
-      <button id="cast-screen" class="primary">共享屏幕（支持时）</button>
-      <button id="cast-cam">共享摄像头</button>
-      <button id="stop">停止</button>
-    </div>
-    <p id="stat">未开始推流</p>
-    <video id="v" playsinline muted autoplay></video>
-  </div>
-<script>
-const v = document.getElementById("v");
-const stat = document.getElementById("stat");
-const c = document.createElement("canvas");
-const ctx = c.getContext("2d");
-let stream = null, running = false, frames = 0;
-
-async function start(kind) {
-  stop();
-  try {
-    stream = kind === "screen"
-      ? await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 20 } }, audio: false })
-      : await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-  } catch (e) {
-    stat.textContent = "无法采集画面：" + e.message + "（若在手机浏览器提示不支持录屏，请使用 G3 Android App 的局域网推流或 USB 直连模式）";
-    return;
-  }
-  v.srcObject = stream;
-  running = true;
-  frames = 0;
-  loop();
-}
-function stop() {
-  running = false;
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  stat.textContent = "已停止";
-}
-async function loop() {
-  while (running) {
-    if (v.videoWidth > 0) {
-      const h = Math.min(720, v.videoHeight);
-      const w = Math.round(v.videoWidth * (h / v.videoHeight));
-      c.width = w; c.height = h;
-      ctx.drawImage(v, 0, 0, w, h);
-      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.65));
-      if (blob && running) {
-        try {
-          await fetch("/frame", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
-          frames++;
-          stat.textContent = "正在推流到电脑 → G3 眼镜 · 已发 " + frames + " 帧";
-        } catch (e) {
-          stat.textContent = "发送失败：" + e.message;
-        }
-      }
-    }
-    await new Promise(r => setTimeout(r, 50));
-  }
-}
-document.getElementById("cast-screen").onclick = () => start("screen");
-document.getElementById("cast-cam").onclick = () => start("cam");
-document.getElementById("stop").onclick = stop;
-</script>
-</body>
-</html>`;
 
 class PhoneBridge {
   constructor(onFrame, onStatus) {
@@ -117,62 +18,27 @@ class PhoneBridge {
   }
 
   startLan(port = 8775) {
-    if (this.server) return Promise.resolve({ ok: true, urls: getLanUrls(this.port) });
-    this.port = port;
-    return new Promise(resolve => {
-      const server = http.createServer((req, res) => {
-        if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
-          res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-          res.end(SENDER_HTML);
-          return;
-        }
-        if (req.method === "POST" && req.url === "/frame") {
-          const chunks = [];
-          let total = 0;
-          req.on("data", chunk => {
-            total += chunk.length;
-            if (total <= 2 * 1024 * 1024) chunks.push(chunk);
-          });
-          req.on("end", () => {
-            if (total > 0 && total <= 2 * 1024 * 1024) {
-              this.onFrame(Buffer.concat(chunks), "image/jpeg");
-            }
-            res.writeHead(204, { "Access-Control-Allow-Origin": "*" });
-            res.end();
-          });
-          return;
-        }
-        if (req.method === "OPTIONS") {
-          res.writeHead(204, {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
-          });
-          res.end();
-          return;
-        }
-        res.writeHead(404);
-        res.end("Not found");
-      });
-      server.on("error", err => {
-        resolve({ error: err.code === "EADDRINUSE" ? "端口已被占用，请更换端口。" : err.message });
-      });
-      server.listen(port, "0.0.0.0", () => {
-        this.server = server;
-        const urls = getLanUrls(port);
-        this.onStatus({ source: "lan", active: true, urls });
-        resolve({ ok: true, urls });
+    if (this.pending) return this.pending;
+    if (this.server) return Promise.resolve({ok:true,urls:this.lan.urls(this.port)});
+    if (!Number.isInteger(port) || port<1024 || port>65535) return Promise.resolve({error:"无效端口"});
+    const lan=this.lan=receiver(this.onFrame), server=this.server=lan.server;
+    this.port=port;
+    this.pending=new Promise(resolve=>{
+      const done=(result)=>{this.pending=null;resolve(result);};
+      server.once("error",e=>{if(this.server===server)this.server=null;lan.revoke();done({error:e.message});});
+      server.once("close",()=>done({error:"接收已停止"}));
+      server.listen(port,"0.0.0.0",()=>{
+        if(this.server!==server){server.close();done({error:"接收已停止"});return;}
+        const urls=lan.urls(port);
+        this.onStatus({source:"lan",active:true});done({ok:true,urls});
       });
     });
+    return this.pending;
   }
 
   stopLan() {
-    if (this.server) {
-      this.server.close();
-      this.server = null;
-    }
-    this.onStatus({ source: "lan", active: false });
-    return { ok: true };
+    if(this.server){this.lan.revoke();this.server.close();this.server=null;this.lan=null;}
+    this.onStatus({source:"lan",active:false});return {ok:true};
   }
 
   listAndroidPhones() {

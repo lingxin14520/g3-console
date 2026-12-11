@@ -5,14 +5,6 @@ package com.g3console.mobile.usb
  * 1:1 port of g3-console/src/natartos-session.ts.
  */
 object NatartosController {
-    private val SELINUX_PERMISSIVE = listOf(
-        "for A in 0x17b6648 0x17e6888; do",
-        "V=$(busybox devmem \$A 32 2>/dev/null) || continue;",
-        "case \"\$V\" in 0x01000100|0x01000000) busybox devmem \$(printf 0x%X \$((A+1))) 8 0x00; break;; esac;",
-        "done;",
-        "cat /sys/fs/selinux/enforce 2>/dev/null"
-    ).joinToString(" ")
-
     private const val RUNNING_PROBE =
         "p=\$(pidof dji_glasses | cut -d \" \" -f1); if [ -n \"\$p\" ] && grep -q /vendor/natartos/natartos_loader.so \"/proc/\$p/maps\"; then echo running; fi"
 
@@ -23,14 +15,11 @@ object NatartosController {
         }
 
         log("正在准备运行环境…")
-        adb.shell("mkdir -p /data/local/tmp; chown shell:shell /data/local/tmp 2>/dev/null; chmod 0771 /data/local/tmp")
-
-        val mode = adb.shell(SELINUX_PERMISSIVE).trim()
-        log(if (mode == "0") "SELinux 已放开（本次开机内有效）。" else "SELinux 状态未确认，继续启动。")
+        val mode = adb.shell("getenforce 2>/dev/null || cat /sys/fs/selinux/enforce").trim()
+        check(mode.equals("Permissive", true) || mode == "0") { "当前设备策略不允许启动模组，已保留原厂界面。" }
 
         log("清理上次会话残留…")
         adb.shell("rm -f /data/local/tmp/fb_stop /data/local/tmp/fb_override /data/local/tmp/natartos_restart /data/local/tmp/natartos_inject.pid /data/local/tmp/natartos.log")
-        adb.shell("sync && echo 3 > /proc/sys/vm/drop_caches")
 
         log("正在使用 Natartos 加载器重启眼镜界面…")
         try {

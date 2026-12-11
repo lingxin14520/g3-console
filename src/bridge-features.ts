@@ -4,12 +4,11 @@
 // 3. Operating PC / USB Android phone from inside Goggles 3 (5-way joystick + head-tracking)
 
 import type { Adb } from "@yume-chan/adb";
-import { run } from "./device-io";
+import { run, runChecked } from "./device-io";
 import { readInputRecords } from "./telemetry";
 import { showToast, updateMotionPad } from "./ui-motion";
 
 const FB_RECEIVER_VENDOR = "/vendor/natartos/apps/stream/fb_receiver";
-const FB_RECEIVER_TMP = "/data/local/tmp/fb_receiver";
 const FB_PIPE_PATH = "/data/local/tmp/fb_pipe";
 const FB_STOP_PATH = "/data/local/tmp/fb_stop";
 
@@ -48,11 +47,10 @@ class GogglesFrameSink {
     if (this.writer && this.activeAdb === adb) return;
     await this.close();
     const hasVendor = (await run(adb, `[ -x ${FB_RECEIVER_VENDOR} ] && echo OK || echo NO`).catch(() => "")).includes("OK");
-    const hasTmp = !hasVendor && (await run(adb, `[ -x ${FB_RECEIVER_TMP} ] && echo OK || echo NO`).catch(() => "")).includes("OK");
-    const receiverPath = hasVendor ? FB_RECEIVER_VENDOR : hasTmp ? FB_RECEIVER_TMP : undefined;
+    const receiverPath = hasVendor ? FB_RECEIVER_VENDOR : undefined;
     if (!receiverPath) throw new Error("眼镜上找不到投屏接收程序 fb_receiver，请先启动 Natartos。");
 
-    await run(adb, `rm -f ${FB_STOP_PATH}`).catch(() => {});
+    await runChecked(adb, `rm -f ${FB_STOP_PATH}`);
     const isPipe = (await run(adb, `[ -p ${FB_PIPE_PATH} ] && echo PIPE || echo NONE`).catch(() => "")).includes("PIPE");
     const proc = await adb.subprocess.noneProtocol.spawn(isPipe ? `cat > ${FB_PIPE_PATH}` : receiverPath);
     this.proc = proc;
@@ -271,8 +269,8 @@ export function mountBridgeFeatures(getAdb: () => Adb | undefined, appendLog: (m
     phoneLanActive = true;
     if (phoneLanToggle) phoneLanToggle.textContent = "停止局域网投屏";
     const urls = res?.urls?.join(" 或 ") || `http://127.0.0.1:${port}/`;
-    if (phoneStatus) phoneStatus.textContent = `局域网接收已开启：手机访问 ${urls}（或在 Android App 中填入此地址）`;
-    appendLog(`局域网手机投屏接收端已启动：${urls}`);
+    if (phoneStatus) phoneStatus.textContent = `局域网接收已开启：在新版 Android App 中粘贴配对链接 ${urls}。请勿分享。`;
+    appendLog("局域网投屏已开启，请在新版 Android 应用中输入配对链接。");
   });
 
   phoneUsbScan?.addEventListener("click", async () => {

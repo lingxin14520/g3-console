@@ -154,7 +154,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="电脑端局域网地址，例如 http://192.168.1.10:8775"
+                android:hint="电脑端局域网地址，例如 g3pair://…/#…"
                 android:inputType="textUri"
                 android:textColor="#1C1C1E"
                 android:textColorHint="#8E8E93" />

@@ -156,8 +156,8 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnCastLan).setOnClickListener {
             val url = etLanUrl.text.toString().trim()
-            if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                appendLog("请输入正确的电脑端局域网地址（例如 http://192.168.1.10:8775）。")
+            if (!url.startsWith("g3pair://") || !url.substringAfter("#","").matches(Regex("[a-f0-9]{64}"))) {
+                appendLog("请粘贴桌面端生成的完整一次会话配对链接。")
                 return@setOnClickListener
             }
             pendingCastTarget = "lan"
